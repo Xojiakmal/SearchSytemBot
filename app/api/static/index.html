@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SearchingSystem — video qidirish va kesish</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #6b7385; --border: #e3e6ec;
+    --accent: #2f6fde; --accent-soft: #e8f0fd; --ok: #1f9d55; --bad: #d64545; --chip: #eef2f8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12151b; --card: #1a1f28; --text: #e6e9ef; --muted: #8e97a8; --border: #2a313d;
+            --accent: #6d9ef5; --accent-soft: #1e2a40; --ok: #3cc27a; --bad: #ef6b6b; --chip: #232a36; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px;
+           border-bottom: 1px solid var(--border); background: var(--card); }
+  header h1 { font-size: 18px; margin: 0; }
+  header nav a { margin-left: 14px; font-size: 13px; }
+  main { max-width: 1080px; margin: 0 auto; padding: 22px 20px 60px; }
+  .lead { color: var(--muted); margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+  .card h2 { font-size: 14px; margin: 0 0 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  input, button { font: inherit; color: inherit; }
+  input { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; min-width: 0; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; white-space: nowrap; }
+  button:disabled { opacity: .55; cursor: default; }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--border); }
+  button.small { padding: 5px 10px; font-size: 13px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .tabs button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  form.row { display: flex; gap: 8px; flex-wrap: wrap; }
+  form.row input { flex: 1 1 220px; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .hint code { background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .chip { background: var(--chip); color: var(--text); border: 1px solid transparent; border-radius: 16px; padding: 4px 11px; font-size: 13px; }
+  .chip.on { border-color: var(--accent); color: var(--accent); }
+  .chip.sub { background: var(--accent-soft); }
+  .hidden { display: none !important; }
+  .status-line { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .spin { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: s 0.8s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .results { display: grid; gap: 12px; }
+  .item { display: grid; grid-template-columns: 196px 1fr; gap: 14px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; }
+  @media (max-width: 640px) { .item { grid-template-columns: 1fr; } }
+  .thumb { position: relative; aspect-ratio: 16/9; border-radius: 8px; overflow: hidden; background: var(--chip);
+           display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+  .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .thumb .dur { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.75); color: #fff; font-size: 12px; padding: 1px 6px; border-radius: 4px; }
+  .item h3 { font-size: 15px; margin: 0 0 4px; line-height: 1.35; word-break: break-word; }
+  .item h3 a { color: inherit; text-decoration: none; }
+  .item h3 a:hover { color: var(--accent); }
+  .meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+  .actions input { flex: 1 1 180px; padding: 5px 10px; font-size: 13px; }
+  .score { font-variant-numeric: tabular-nums; }
+  .job { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+  .job .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .job .title { font-weight: 600; word-break: break-word; }
+  .job .x { background: transparent; color: var(--muted); padding: 0 4px; }
+  .bar { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin: 8px 0 4px; }
+  .bar i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  a { color: var(--accent); }
+  .dl { display: inline-block; background: var(--ok); color: #fff; text-decoration: none; padding: 5px 12px; border-radius: 8px; font-size: 13px; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--text); color: var(--bg);
+           padding: 9px 16px; border-radius: 8px; font-size: 14px; max-width: 90vw; z-index: 9; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 SearchingSystem</h1>
+  <nav><a href="/docs">API</a><a href="/admin">Admin</a></nav>
+</header>
+<main>
+  <p class="lead">Mavzu yozing: tizim butun internetdagi videolarni <b>istalgan tilda va platformada</b> topadi. Yoki havola yuboring: kerakli qismini kesib beradi.</p>
+
+  <div class="card hidden" id="keyCard">
+    <h2>API kaliti</h2>
+    <form class="row" id="keyForm"><input id="keyInput" placeholder="X-API-Key" aria-label="API kaliti"><button>Saqlash</button></form>
+    <div class="hint">Bu server API kalit talab qiladi. Kalitni administratordan oling.</div>
+  </div>
+
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="search" role="tab">🔎 Mavzu bo'yicha qidirish</button>
+      <button data-tab="cut" role="tab">✂️ Havola bo'yicha kesish</button>
+    </div>
+    <div id="tab-search">
+      <form class="row" id="searchForm">
+        <input id="topic" placeholder="Masalan: santexnika, lifehack, payvandlash…" aria-label="Mavzu" minlength="2" maxlength="200" required>
+        <button id="searchBtn">Qidirish</button>
+      </form>
+      <div class="chips" id="catRoot"></div>
+      <div class="chips" id="catSub"></div>
+    </div>
+    <div id="tab-cut" class="hidden">
+      <form class="row" id="cutForm">
+        <input id="cutUrl" placeholder="https://www.youtube.com/watch?v=…" aria-label="Video havolasi" required>
+        <input id="cutRanges" placeholder="1:20-2:35, 5:00-5:30" aria-label="Vaqt oraliqlari">
+        <button id="cutBtn">Yuborish</button>
+      </form>
+      <div class="hint">Oraliqni bo'sh qoldirsangiz, butun video yuklanadi. Formatlar: <code>90-120</code>, <code>1:20-2:35</code>, <code>1:02:03-1:05:00</code>, <code>5:00-oxiri</code>. Bir nechta oraliqni vergul bilan ajrating.</div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="jobsCard">
+    <h2>Mening fayllarim</h2>
+    <div id="jobs"></div>
+  </div>
+
+  <div class="card hidden" id="resultsCard">
+    <div id="searchHead"></div>
+    <div class="results" id="results"></div>
+    <div style="text-align:center;margin-top:12px"><button class="ghost hidden" id="moreBtn">Ko'proq ko'rsatish</button></div>
+  </div>
+</main>
+<div id="toast" class="hidden" role="status"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const FLAGS = {uz:"🇺🇿", en:"🇬🇧", ru:"🇷🇺", tr:"🇹🇷", ja:"🇯🇵", zh:"🇨🇳", de:"🇩🇪", ko:"🇰🇷", es:"🇪🇸", fr:"🇫🇷"};
+const PLATFORMS = {youtube:"YouTube", bilibili:"Bilibili", dailymotion:"Dailymotion", peertube:"PeerTube", niconico:"Niconico"};
+const STAGES = {queued:"⏳ Navbatda", downloading:"⬇️ Yuklanmoqda", cutting:"✂️ Kesilmoqda", compressing:"🗜 Siqilmoqda",
+                uploading:"📤 Yuborilmoqda", done:"✅ Tayyor", failed:"❌ Xatolik", expired:"⌛ Muddati tugagan"};
+const ACTIVE = new Set(["queued", "downloading", "cutting", "compressing", "uploading"]);
+const PAGE = 10;
+
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function dur(sec) {
+  if (sec == null) return "";
+  sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+}
+function num(n) {
+  if (n == null) return "";
+  for (const [v, u] of [[1e9, "B"], [1e6, "M"], [1e3, "K"]]) if (n >= v) return (n / v).toFixed(1).replace(/\.0$/, "") + u;
+  return String(n);
+}
+function size(b) { return b == null ? "" : b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.round(b / 1024) + " KB"; }
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.remove("hidden"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), 5000); }
+
+async function api(path, opts = {}) {
+  const headers = {"Content-Type": "application/json"};
+  const key = localStorage.getItem("ss_api_key"); if (key) headers["X-API-Key"] = key;
+  const r = await fetch(path, {...opts, headers});
+  if (r.status === 401) { $("keyCard").classList.remove("hidden"); throw new Error("API kaliti kerak"); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const msg = data.error?.message || (Array.isArray(data.detail) ? "Ma'lumot noto'g'ri kiritildi" : data.detail) || ("Xato " + r.status);
+    throw new Error(msg);
+  }
+  return data;
+}
+$("keyForm").onsubmit = (e) => { e.preventDefault(); localStorage.setItem("ss_api_key", $("keyInput").value.trim()); $("keyCard").classList.add("hidden"); loadCatalog(); renderJobs(); };
+
+// ---------------------------------------------------------------- tablar
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  $("tab-search").classList.toggle("hidden", b.dataset.tab !== "search");
+  $("tab-cut").classList.toggle("hidden", b.dataset.tab !== "cut");
+});
+
+// ---------------------------------------------------------------- katalog
+let catalog = [];
+async function loadCatalog() {
+  try { catalog = await api("/api/catalog"); } catch (e) { return; }
+  $("catRoot").innerHTML = catalog.map(d => `<button class="chip" data-slug="${esc(d.slug)}">${esc(d.icon || "")} ${esc(d.name)}</button>`).join("");
+  $("catRoot").querySelectorAll("button").forEach(b => b.onclick = () => openDirection(b.dataset.slug));
+}
+function openDirection(slug) {
+  const d = catalog.find(x => x.slug === slug); if (!d) return;
+  $("catRoot").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.slug === slug));
+  const subs = d.children || [];
+  $("catSub").innerHTML = `<button class="chip sub" data-slug="${esc(d.slug)}" data-name="${esc(d.name)}">🔎 Hammasi: ${esc(d.name)}</button>` +
+    subs.map(c => `<button class="chip sub" data-slug="${esc(c.slug)}" data-name="${esc(c.name)}">${esc(c.icon || "")} ${esc(c.name)}</button>`).join("");
+  $("catSub").querySelectorAll("button").forEach(b => b.onclick = () => { $("topic").value = b.dataset.name; startSearch(b.dataset.name, b.dataset.slug); });
+}
+
+// ---------------------------------------------------------------- qidiruv
+let current = null, pollTimer = null;
+$("searchForm").onsubmit = (e) => { e.preventDefault(); startSearch($("topic").value.trim()); };
+
+async function startSearch(topic, direction) {
+  if (topic.length < 2) return;
+  clearTimeout(pollTimer);
+  $("searchBtn").disabled = true;
+  $("resultsCard").classList.remove("hidden"); $("results").innerHTML = ""; $("moreBtn").classList.add("hidden");
+  $("searchHead").innerHTML = `<div class="status-line"><span class="spin"></span><span>«${esc(topic)}» bo'yicha 9 tilda qidirilmoqda… <span id="elapsed">0</span> s</span></div>`;
+  const started = Date.now();
+  try {
+    const r = await api("/api/search", {method: "POST", body: JSON.stringify(direction ? {topic, direction} : {topic})});
+    current = {id: r.id, topic, offset: 0, total: 0};
+    const tick = async () => {
+      const el = $("elapsed"); if (el) el.textContent = Math.round((Date.now() - started) / 1000);
+      let d;
+      try { d = await api(`/api/search/${r.id}?limit=${PAGE}`); } catch (e) { pollTimer = setTimeout(tick, 3000); return; }
+      if (d.status === "done") return showResults(d);
+      if (d.status === "failed") { $("searchHead").innerHTML = `<p class="bad">⚠️ ${esc(d.error?.message || "Qidiruvda xatolik")}</p>`; $("searchBtn").disabled = false; return; }
+      if (Date.now() - started > 240000) { $("searchHead").innerHTML = `<p class="bad">⚠️ Qidiruv juda uzoq davom etdi. Keyinroq qayta urinib ko'ring.</p>`; $("searchBtn").disabled = false; return; }
+      pollTimer = setTimeout(tick, 2000);
+    };
+    pollTimer = setTimeout(tick, 1500);
+  } catch (e) {
+    $("searchHead").innerHTML = `<p class="bad">⚠️ ${esc(e.message)}</p>`; $("searchBtn").disabled = false;
+  }
+}
+
+function showResults(d) {
+  $("searchBtn").disabled = false;
+  current.total = d.result_count || 0;
+  const langs = new Set((d.plan?.queries || []).map(q => q.lang));
+  const secs = d.duration_ms ? (d.duration_ms / 1000).toFixed(1) + " s" : "";
+  $("searchHead").innerHTML = `<h2>«${esc(d.topic)}» — ${current.total} ta video</h2>
+    <p class="hint" style="margin-top:-6px">${langs.size || ""} til · ${(d.platforms || []).length} platforma · ${secs}${d.plan?.candidates_total ? " · " + d.plan.candidates_total + " nomzoddan saralandi" : ""}</p>`;
+  if (!current.total) { $("results").innerHTML = `<p class="hint">Hech narsa topilmadi. Boshqa so'z bilan urinib ko'ring.</p>`; return; }
+  appendResults(d.results || []);
+}
+
+function appendResults(rows) {
+  const box = $("results");
+  for (const r of rows) {
+    const el = document.createElement("div"); el.className = "item";
+    const thumb = r.thumbnail ? `<img src="${esc(r.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+    el.innerHTML = `
+      <div class="thumb">${thumb}<span>${esc(PLATFORMS[r.platform] || r.platform)}</span>${r.duration ? `<span class="dur">${dur(r.duration)}</span>` : ""}</div>
+      <div>
+        <h3><a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${r.rank}. ${esc(r.title)}</a></h3>
+        <div class="meta">
+          <span>${FLAGS[r.query_lang] || "🌐"} ${esc(PLATFORMS[r.platform] || r.platform)}</span>
+          ${r.channel ? `<span>${esc(r.channel)}</span>` : ""}
+          ${r.views != null ? `<span>👁 ${num(r.views)}</span>` : ""}
+          ${r.likes != null ? `<span>👍 ${num(r.likes)}</span>` : ""}
+          ${r.height ? `<span>${r.height}p</span>` : ""}
+          <span class="score" title="Moslik va sifat bahosi">⭐ ${Math.round(r.score)}</span>
+        </div>
+        <div class="actions">
+          <button class="small" data-act="cut">✂️ Kesish</button>
+          <button class="small ghost" data-act="full">⬇️ To'liq yuklash</button>
+        </div>
+      </div>`;
+    const actions = el.querySelector(".actions");
+    actions.querySelector('[data-act="full"]').onclick = () => submitJobs(r.url, "", r.title);
+    actions.querySelector('[data-act="cut"]').onclick = (ev) => {
+      if (actions.querySelector("input")) return actions.querySelector("input").focus();
+      const inp = document.createElement("input"); inp.placeholder = "1:20-2:35, 5:00-5:30"; inp.setAttribute("aria-label", "Vaqt oralig'i");
+      const go = document.createElement("button"); go.className = "small"; go.textContent = "Kesib berish";
+      const send = () => { if (!inp.value.trim()) return inp.focus(); submitJobs(r.url, inp.value.trim(), r.title); inp.value = ""; };
+      go.onclick = send; inp.onkeydown = (e) => { if (e.key === "Enter") send(); };
+      actions.append(inp, go); inp.focus();
+    };
+    box.appendChild(el);
+  }
+  current.offset += rows.length;
+  $("moreBtn").classList.toggle("hidden", current.offset >= current.total);
+}
+$("moreBtn").onclick = async () => {
+  try { const d = await api(`/api/search/${current.id}?offset=${current.offset}&limit=${PAGE}`); appendResults(d.results || []); }
+  catch (e) { toast("⚠️ " + e.message); }
+};
+
+// ---------------------------------------------------------------- kesish / yuklash vazifalari
+$("cutForm").onsubmit = (e) => { e.preventDefault(); submitJobs($("cutUrl").value.trim(), $("cutRanges").value.trim()); };
+
+async function submitJobs(url, ranges, title) {
+  $("cutBtn").disabled = true;
+  try {
+    const r = ranges ? await api("/api/clips", {method: "POST", body: JSON.stringify({url, ranges})})
+                     : await api("/api/downloads", {method: "POST", body: JSON.stringify({url})});
+    const ids = JSON.parse(localStorage.getItem("ss_jobs") || "[]");
+    for (const j of r.jobs) { ids.unshift(j.id); if (title) jobTitles[j.id] = title; }
+    localStorage.setItem("ss_jobs", JSON.stringify(ids.slice(0, 30)));
+    toast(r.jobs.length > 1 ? `✅ ${r.jobs.length} ta vazifa navbatga qo'yildi` : "✅ Vazifa navbatga qo'yildi");
+    if (!ranges && !title) $("cutUrl").value = "";
+    $("cutRanges").value = "";
+    renderJobs();
+  } catch (e) { toast("⚠️ " + e.message); }
+  finally { $("cutBtn").disabled = false; }
+}
+
+const jobTitles = {};
+let jobsTimer = null;
+async function renderJobs() {
+  clearTimeout(jobsTimer);
+  const ids = JSON.parse(localStorage.getItem("ss_jobs") || "[]");
+  $("jobsCard").classList.toggle("hidden", !ids.length);
+  if (!ids.length) return;
+  const jobs = (await Promise.all(ids.map(id => api(`/api/jobs/${id}`).catch(e => e.message === "API kaliti kerak" ? null : {id, gone: true})))).filter(Boolean);
+  const keep = jobs.filter(j => !j.gone).map(j => j.id);
+  if (keep.length !== ids.length) localStorage.setItem("ss_jobs", JSON.stringify(keep));
+  $("jobs").innerHTML = jobs.filter(j => !j.gone).map(j => {
+    const label = j.kind === "clip" ? "✂️ " + esc(j.range) : "⬇️ To'liq video";
+    const title = esc(j.title || jobTitles[j.id] || j.source_url);
+    const active = ACTIVE.has(j.status);
+    let body = "";
+    if (active) body = `<div class="bar"><i style="width:${Math.max(3, Math.round(j.progress || 0))}%"></i></div><div class="hint" style="margin:0">${STAGES[j.status] || j.status} · ${Math.round(j.progress || 0)}%</div>`;
+    else if (j.status === "done") body = `<div class="actions"><a class="dl" href="${esc(j.download_url)}" download>⬇️ Yuklab olish</a>
+        <span class="hint" style="margin:0">${j.clip_duration ? "⏱ " + dur(j.clip_duration) + " · " : ""}${size(j.file_size)}${j.expires_at ? " · " + new Date(j.expires_at).toLocaleString() + " gacha" : ""}</span></div>`;
+    else if (j.status === "failed") body = `<p class="bad" style="margin:6px 0 0">⚠️ ${esc(j.error?.message || "Xatolik")}</p>`;
+    else body = `<p class="hint" style="margin:6px 0 0">${STAGES[j.status] || esc(j.status)}</p>`;
+    return `<div class="job"><div class="top"><span class="title">${title}</span><span>${label} <button class="x" data-rm="${esc(j.id)}" title="Ro'yxatdan olib tashlash" aria-label="Olib tashlash">✕</button></span></div>${body}</div>`;
+  }).join("");
+  $("jobs").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
+    localStorage.setItem("ss_jobs", JSON.stringify(JSON.parse(localStorage.getItem("ss_jobs") || "[]").filter(x => x !== b.dataset.rm)));
+    renderJobs();
+  });
+  if (jobs.some(j => ACTIVE.has(j.status))) jobsTimer = setTimeout(renderJobs, 2000);
+}
+
+loadCatalog();
+renderJobs();
+const q = new URLSearchParams(location.search).get("q");
+if (q) { $("topic").value = q; startSearch(q); }
+</script>
+</body>
+</html>

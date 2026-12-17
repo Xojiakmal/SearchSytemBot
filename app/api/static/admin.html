@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SearchingSystem — Admin panel</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #6b7385; --border: #e3e6ec;
+    --accent: #2f6fde; --ok: #1f9d55; --warn: #c98a00; --bad: #d64545; --chip: #eef2f8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12151b; --card: #1a1f28; --text: #e6e9ef; --muted: #8e97a8; --border: #2a313d;
+            --accent: #6d9ef5; --ok: #3cc27a; --warn: #e0a72a; --bad: #ef6b6b; --chip: #232a36; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+           padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--card); position: sticky; top: 0; z-index: 2; }
+  header h1 { font-size: 17px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  main { padding: 20px 24px 48px; max-width: 1400px; margin: 0 auto; }
+  input, select, button, textarea { font: inherit; color: inherit; }
+  input, select, textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 7px 13px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--border); }
+  button.danger { background: transparent; color: var(--bad); border: 1px solid var(--border); padding: 3px 8px; }
+  .grid { display: grid; gap: 14px; }
+  .kpis { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); margin-bottom: 18px; }
+  .two { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .kpi .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .kpi .l { color: var(--muted); font-size: 12px; }
+  .meter { margin: 8px 0; }
+  .meter .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .bar { height: 8px; background: var(--chip); border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--chip); border-radius: 12px; padding: 2px 9px; font-size: 12px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .scroll { max-height: 380px; overflow: auto; }
+  .trunc { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status { font-size: 12px; padding: 1px 7px; border-radius: 10px; background: var(--chip); white-space: nowrap; }
+  .status.done { color: var(--ok); } .status.failed { color: var(--bad); } .status.running, .status.downloading, .status.cutting { color: var(--accent); }
+  .lvl-ERROR { color: var(--bad); font-weight: 600; } .lvl-WARNING { color: var(--warn); font-weight: 600; } .lvl-INFO { color: var(--muted); }
+  form.inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  form.inline input { flex: 1 1 160px; }
+  svg.spark { width: 100%; height: 90px; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .muted { color: var(--muted); }
+  #msg { font-size: 12px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🎬 SearchingSystem — monitoring</h1>
+    <div class="sub" id="updated">Yuklanmoqda…</div>
+  </div>
+  <form class="inline" onsubmit="saveToken(event)">
+    <input id="token" type="password" placeholder="ADMIN_TOKEN" autocomplete="off" style="width:220px">
+    <button type="submit">Saqlash</button>
+    <span id="msg" class="muted"></span>
+  </form>
+</header>
+<main>
+  <section class="grid kpis" id="kpis"></section>
+
+  <section class="grid two">
+    <div class="card">
+      <h2>Tizim resurslari</h2>
+      <div id="system"></div>
+      <div class="legend" style="margin-top:10px"><span><i style="background:var(--accent)"></i>CPU %</span><span><i style="background:var(--warn)"></i>RAM %</span><span class="muted">oxirgi 3 soat</span></div>
+      <svg class="spark" id="spark" viewBox="0 0 600 90" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="card">
+      <h2>Holat (health) va navbatlar</h2>
+      <div id="health" class="chips" style="margin-bottom:12px"></div>
+      <div id="queues"></div>
+      <h2 style="margin-top:14px">Xatolar (davr bo'yicha)</h2>
+      <div id="errors" class="chips"></div>
+      <h2 style="margin-top:14px">Proksilar</h2>
+      <div id="proxies" class="chips"></div>
+    </div>
+  </section>
+
+  <section class="grid two">
+    <div class="card">
+      <h2>Yangi qidiruv</h2>
+      <form class="inline" onsubmit="newSearch(event)">
+        <input id="s_topic" placeholder="Mavzu, masalan: ustachilik" required>
+        <button>Qidirish</button>
+      </form>
+      <h2 style="margin-top:16px">Video kesish</h2>
+      <form class="inline" onsubmit="newClip(event)">
+        <input id="c_url" placeholder="https://youtu.be/…" required>
+        <input id="c_ranges" placeholder="1:20-2:35, 3:00-3:10 (bo'sh = to'liq)" style="flex:1 1 200px">
+        <button>Yuborish</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Katalog (yo'nalishlar)</h2>
+      <div class="scroll" style="max-height:170px"><table id="catalog"></table></div>
+      <form class="inline" onsubmit="addDirection(event)" style="margin-top:10px">
+        <input id="d_slug" placeholder="slug (kulolchilik)" required style="flex:0 1 140px">
+        <input id="d_name" placeholder="Nomi (Kulolchilik)" required style="flex:0 1 150px">
+        <input id="d_parent" placeholder="ota slug (ixtiyoriy)" style="flex:0 1 140px">
+        <input id="d_kw" placeholder="en: pottery; ja: 陶芸; zh: 陶艺" style="flex:1 1 220px">
+        <button>Qo'shish</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="card" style="margin-bottom:18px">
+    <h2>Oxirgi vazifalar (kesish / yuklash)</h2>
+    <div class="scroll"><table id="jobs"></table></div>
+  </section>
+
+  <section class="grid two">
+    <div class="card">
+      <h2>Oxirgi qidiruvlar</h2>
+      <div class="scroll"><table id="searches"></table></div>
+    </div>
+    <div class="card">
+      <h2>Hodisalar jurnali
+        <select id="lvl" onchange="loadEvents()" style="float:right;font-size:12px;padding:2px 6px">
+          <option value="">barchasi</option><option>ERROR</option><option>WARNING</option><option>INFO</option>
+        </select>
+      </h2>
+      <div class="scroll"><table id="events"></table></div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtN = (n) => n == null ? "—" : Intl.NumberFormat("en", {notation: "compact", maximumFractionDigits: 1}).format(n);
+const fmtB = (b) => { if (!b) return "—"; const u = ["B","KB","MB","GB","TB"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i > 1 ? 1 : 0) + " " + u[i]; };
+const fmtT = (iso) => iso ? new Date(iso).toLocaleString() : "—";
+const fmtS = (ms) => ms == null ? "—" : (ms / 1000).toFixed(1) + " s";
+
+// /admin#token=XXX — tokenni saqlab, manzildan o'chiramiz (fragment serverga yuborilmaydi)
+if (location.hash.startsWith("#token=")) {
+  localStorage.setItem("ss_admin_token", decodeURIComponent(location.hash.slice(7)));
+  history.replaceState(null, "", location.pathname);
+}
+$("token").value = localStorage.getItem("ss_admin_token") || "";
+function saveToken(e) { e.preventDefault(); localStorage.setItem("ss_admin_token", $("token").value.trim()); refresh(); }
+
+async function api(path, opts = {}) {
+  const token = localStorage.getItem("ss_admin_token") || "";
+  const headers = Object.assign({"Content-Type": "application/json"}, token ? {Authorization: "Bearer " + token} : {});
+  const r = await fetch(path, Object.assign({headers}, opts));
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body?.error?.message || body?.detail || r.statusText);
+  return body;
+}
+function flash(text, cls = "muted") { $("msg").className = cls; $("msg").textContent = text; setTimeout(() => { $("msg").textContent = ""; }, 6000); }
+
+function kpi(label, value) { return `<div class="card kpi"><div class="v">${value}</div><div class="l">${esc(label)}</div></div>`; }
+function meter(label, pct, extra) {
+  const color = pct > 90 ? "var(--bad)" : pct > 75 ? "var(--warn)" : "var(--accent)";
+  return `<div class="meter"><div class="row"><span>${esc(label)}</span><span>${extra}</span></div><div class="bar"><i style="width:${Math.min(100, pct)}%;background:${color}"></i></div></div>`;
+}
+function spark(history) {
+  const svg = $("spark");
+  if (!history.length) { svg.innerHTML = `<text x="8" y="50" fill="currentColor" opacity=".5" font-size="12">Tarix hali yo'q (beat har daqiqada yozadi)</text>`; return; }
+  const W = 600, H = 90, n = history.length;
+  const pts = (key) => history.map((h, i) => `${(i / Math.max(1, n - 1)) * W},${H - (Math.min(100, h[key] || 0) / 100) * (H - 6) - 3}`).join(" ");
+  svg.innerHTML = `<line x1="0" y1="${H/2}" x2="${W}" y2="${H/2}" stroke="currentColor" opacity=".1"/>
+    <polyline fill="none" stroke="var(--warn)" stroke-width="2" points="${pts("mem")}"/>
+    <polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${pts("cpu")}"/>`;
+}
+
+async function loadStats() {
+  const d = await api("/api/admin/stats");
+  const st = d.stats, sys = d.system;
+  const errs = Object.values(st.errors_by_code_window || {}).reduce((a, b) => a + b, 0);
+  $("kpis").innerHTML = [
+    kpi("Foydalanuvchilar", fmtN(st.users_total)),
+    kpi("Indekslangan videolar", fmtN(st.videos_indexed)),
+    kpi(`Qidiruvlar (${st.window_hours} soat)`, fmtN(st.searches_window)),
+    kpi(`Vazifalar (${st.window_hours} soat)`, fmtN(st.jobs_window)),
+    kpi("Hozir bajarilmoqda", fmtN(st.jobs_active)),
+    kpi(`Xatolar (${st.window_hours} soat)`, `<span class="${errs ? "bad" : "ok"}">${fmtN(errs)}</span>`),
+    kpi("O'rtacha kesish vaqti", st.avg_job_seconds_window != null ? st.avg_job_seconds_window + " s" : "—"),
+    kpi("O'rtacha qidiruv vaqti", st.avg_search_seconds_window != null ? st.avg_search_seconds_window + " s" : "—"),
+    kpi("Yetkazilgan hajm", fmtB(st.bytes_delivered_window)),
+  ].join("");
+  $("system").innerHTML =
+    meter("CPU", sys.cpu_percent, `${sys.cpu_percent}% · ${sys.cpu_count} yadro${sys.load_avg ? " · load " + sys.load_avg.join(" / ") : ""}`) +
+    meter("RAM", sys.mem_percent, `${sys.mem_percent}% · ${fmtB(sys.mem_used_mb * 1048576)} / ${fmtB(sys.mem_total_mb * 1048576)}`) +
+    meter("Disk", sys.disk_percent, `${sys.disk_percent}% · bo'sh ${fmtB(sys.disk_free_mb * 1048576)}`) +
+    `<div class="muted" style="font-size:12px">data/ hajmi: ${fmtB(sys.data_dir_mb * 1048576)} · API jarayoni: ${sys.process_rss_mb} MB</div>`;
+  spark(d.history || []);
+  const checks = d.health.checks;
+  $("health").innerHTML = `<span class="chip ${d.health.status === "ok" ? "ok" : d.health.status === "degraded" ? "warn" : "bad"}">umumiy: ${esc(d.health.status)}</span>` +
+    Object.entries(checks).map(([k, v]) => `<span class="chip ${v.ok ? "ok" : "bad"}">${v.ok ? "✔" : "✖"} ${esc(k)}</span>`).join("");
+  const w = d.workers;
+  $("queues").innerHTML = `<div class="chips">` +
+    Object.entries(d.queues).map(([q, n]) => `<span class="chip">navbat <b>${esc(q)}</b>: ${n == null ? "—" : n}</span>`).join("") +
+    `<span class="chip ${w.online ? "ok" : "bad"}">worker'lar: ${w.online}${w.mode ? " (" + esc(w.mode) + ")" : ""}</span></div>` +
+    (w.workers && w.workers.length ? `<div class="muted" style="font-size:12px;margin-top:6px">${w.workers.map(esc).join(", ")}</div>` : "");
+  const ec = Object.entries(st.errors_by_code_window || {});
+  $("errors").innerHTML = ec.length ? ec.map(([c, n]) => `<span class="chip bad">${esc(c)}: ${n}</span>`).join("") : `<span class="muted">Xato yo'q 🎉</span>`;
+  $("proxies").innerHTML = d.proxies.length ? d.proxies.map((p) => `<span class="chip ${p.healthy ? "ok" : "bad"}">${esc(p.proxy)} · fail ${p.fails || 0}</span>`).join("")
+    : `<span class="muted">Proksi sozlanmagan (to'g'ridan-to'g'ri ulanish)</span>`;
+}
+
+async function loadJobs() {
+  const jobs = await api("/api/admin/jobs?limit=80");
+  $("jobs").innerHTML = `<tr><th>Vaqt</th><th>Holat</th><th>Video</th><th>Oraliq</th><th class="num">Hajm</th><th class="num">Davomiylik</th><th>Natija</th></tr>` +
+    jobs.map((j) => `<tr>
+      <td class="num">${fmtT(j.created_at)}</td>
+      <td><span class="status ${esc(j.status)}">${esc(j.status)}${["downloading","cutting","compressing"].includes(j.status) ? " " + Math.round(j.progress) + "%" : ""}</span></td>
+      <td class="trunc" title="${esc(j.source_url)}"><a href="${esc(j.source_url)}" target="_blank" rel="noopener">${esc(j.title || j.source_url)}</a></td>
+      <td>${esc(j.range || "to'liq")}</td>
+      <td class="num">${fmtB(j.file_size)}</td>
+      <td class="num">${fmtS(j.duration_ms)}</td>
+      <td>${j.download_url ? `<a href="${esc(j.download_url)}">yuklab olish</a>` : j.error ? `<span class="bad" title="${esc(j.error.message)}">${esc(j.error.code)}</span>` : ""}</td></tr>`).join("");
+}
+
+async function loadSearches() {
+  const s = await api("/api/admin/searches?limit=60");
+  $("searches").innerHTML = `<tr><th>Vaqt</th><th>Mavzu</th><th>Holat</th><th class="num">Natija</th><th class="num">Vaqt</th></tr>` +
+    s.map((r) => `<tr><td class="num">${fmtT(r.created_at)}</td>
+      <td class="trunc" title="${esc((r.plan?.queries || []).map((q) => q.lang + ": " + q.text).join("\n"))}">${esc(r.topic)}${r.direction ? ` <span class="chip">${esc(r.direction)}</span>` : ""}</td>
+      <td><span class="status ${esc(r.status)}">${esc(r.status)}</span></td>
+      <td class="num">${r.result_count}</td><td class="num">${fmtS(r.duration_ms)}</td></tr>`).join("");
+}
+
+async function loadEvents() {
+  const lvl = $("lvl").value;
+  const ev = await api("/api/admin/events?limit=150" + (lvl ? "&level=" + lvl : ""));
+  $("events").innerHTML = `<tr><th>Vaqt</th><th>Daraja</th><th>Hodisa</th><th>Xabar</th></tr>` +
+    ev.map((e) => `<tr><td class="num">${fmtT(e.ts)}</td><td class="lvl-${esc(e.level)}">${esc(e.level)}</td><td>${esc(e.kind)}</td><td class="trunc" title="${esc(e.message)}">${esc(e.message)}</td></tr>`).join("");
+}
+
+async function loadCatalog() {
+  const tree = await api("/api/catalog");
+  const rows = [];
+  for (const d of tree) {
+    rows.push(d);
+    for (const c of d.children || []) rows.push(Object.assign({child: true}, c));
+  }
+  $("catalog").innerHTML = rows.map((d) => `<tr>
+    <td>${d.child ? "&nbsp;&nbsp;↳ " : ""}${esc(d.icon || "📁")} <b>${esc(d.name)}</b> <span class="muted">${esc(d.slug)}</span></td>
+    <td class="muted">${Object.keys(d.keywords || {}).length} til</td>
+    <td class="muted">${d.last_crawled_at ? fmtT(d.last_crawled_at) : "yig'ilmagan"}</td>
+    <td class="num"><button class="ghost" style="padding:3px 8px" onclick="crawl('${esc(d.slug)}')">Yig'ish</button>
+      <button class="danger" onclick="delDirection('${esc(d.slug)}')">✕</button></td></tr>`).join("");
+}
+
+async function newSearch(e) {
+  e.preventDefault();
+  try { const r = await api("/api/search", {method: "POST", body: JSON.stringify({topic: $("s_topic").value})}); flash("Qidiruv navbatga qo'yildi: " + r.id.slice(0, 8), "ok"); $("s_topic").value = ""; setTimeout(loadSearches, 800); }
+  catch (err) { flash(err.message, "bad"); }
+}
+async function newClip(e) {
+  e.preventDefault();
+  const url = $("c_url").value.trim(), ranges = $("c_ranges").value.trim();
+  try {
+    const r = ranges ? await api("/api/clips", {method: "POST", body: JSON.stringify({url, ranges})})
+                     : await api("/api/downloads", {method: "POST", body: JSON.stringify({url})});
+    flash(`${r.jobs.length} ta vazifa navbatga qo'yildi`, "ok"); $("c_url").value = ""; $("c_ranges").value = ""; setTimeout(loadJobs, 800);
+  } catch (err) { flash(err.message, "bad"); }
+}
+function parseKw(text) {
+  const out = {};
+  for (const part of text.split(";")) {
+    const [lang, ...rest] = part.split(":"); const v = rest.join(":").trim();
+    if (lang && v) (out[lang.trim().toLowerCase()] ||= []).push(v);
+  }
+  return out;
+}
+async function addDirection(e) {
+  e.preventDefault();
+  try {
+    await api("/api/catalog", {method: "POST", body: JSON.stringify({slug: $("d_slug").value, name: $("d_name").value,
+      parent: $("d_parent").value || null, keywords: parseKw($("d_kw").value)})});
+    flash("Yo'nalish qo'shildi", "ok"); ["d_slug","d_name","d_parent","d_kw"].forEach((id) => $(id).value = ""); loadCatalog();
+  } catch (err) { flash(err.message, "bad"); }
+}
+async function crawl(slug) { try { await api(`/api/catalog/${slug}/crawl`, {method: "POST"}); flash(`«${slug}» yig'ish boshlandi`, "ok"); setTimeout(loadSearches, 800); } catch (err) { flash(err.message, "bad"); } }
+async function delDirection(slug) { if (!confirm(`«${slug}» yo'nalishini o'chirasizmi?`)) return; try { await api(`/api/catalog/${slug}`, {method: "DELETE"}); loadCatalog(); } catch (err) { flash(err.message, "bad"); } }
+
+async function refresh() {
+  try {
+    await Promise.all([loadStats(), loadJobs(), loadSearches(), loadEvents(), loadCatalog()]);
+    $("updated").textContent = "Yangilandi: " + new Date().toLocaleTimeString() + " · har 10 soniyada avtomatik";
+  } catch (err) { $("updated").innerHTML = `<span class="bad">Xato: ${esc(err.message)}</span>`; }
+}
+refresh();
+setInterval(refresh, 10000);
+</script>
+</body>
+</html>
